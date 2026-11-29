@@ -10,7 +10,7 @@
 // Calcula C_out[b,m,n] = max_k  min(A_mat[b,m,k], B_mat[b,k,n])
 // y emite las aristas (b,m,k,n) donde la mejora sobre A_mat[b,m,n] supera thr.
 //
-// Threshold:  k_max - A_mat[b,m,n] >= thr
+// Threshold:  k_max - A_mat[b,m,n] > thr
 //   • A_mat es C_prev en cada step iterativo.
 //   • step 0: A_mat = A_orig → suprime pares con arista directa (semántica paper).
 //   • step s>0: A_mat = C_s → suprime pares ya encontrados (unicidad de nivel).
@@ -28,7 +28,7 @@ __global__ void maxmin_threshold_kernel(
     const __half *__restrict__ B_mat, // [B,K,N] factor der. = B_orig
     __half *__restrict__ C_out,       // [B,M,N] siempre se escribe
     int *__restrict__ argmax,         // nullable — [B,M,N] k ganador
-    int *__restrict__ counter,        // nullable — cuenta celdas con efecto >= thr
+    int *__restrict__ counter,        // nullable — cuenta celdas con efecto > thr
     __half thr,
     int B,
     int M,
@@ -97,7 +97,7 @@ __global__ void maxmin_threshold_kernel(
         C_out[out_id] = k_max;
         if (argmax)
             argmax[out_id] = s_k[0];
-        if (counter && __hge(__hsub(k_max, A_mat[out_id]), thr))
+        if (counter && __hgt(__hsub(k_max, A_mat[out_id]), thr))
             atomicAdd(counter, 1);
     }
     __syncthreads();

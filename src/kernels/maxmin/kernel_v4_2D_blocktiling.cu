@@ -34,7 +34,7 @@ __global__ void maxmin_threshold_kernelv4(
     const __half *__restrict__ B, // [B,Kpad,Npad] factor der. = B_orig [FIJA]
     __half *__restrict__ C,       // [B,Mpad,Npad] siempre se escribe
     int *__restrict__ argmax,     // nullable — [B,Mpad,Npad] k ganador
-    int *__restrict__ counter,    // nullable — cuenta celdas con efecto >= thr
+    int *__restrict__ counter,    // nullable — cuenta celdas con efecto > thr
     __half thr,
     int numBatches,
     int M,
@@ -151,7 +151,7 @@ __global__ void maxmin_threshold_kernelv4(
           C[wi] = max_vals[resIdx];
           if (argmax)
             argmax[wi] = max_ks[resIdx];
-          if (counter && __hge(__hsub(max_vals[resIdx], A_base[m * Kpad + n]), thr))
+          if (counter && __hgt(__hsub(max_vals[resIdx], A_base[m * Kpad + n]), thr))
             atomicAdd(counter, 1);
         }
       }  
