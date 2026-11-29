@@ -36,7 +36,7 @@ def run_once(n, c, seed, kernel):
     E, _, _ = sparse_supercritical_block_matrix2(half, half, c, seed=seed)
     m1 = E.reshape(1, n, n).astype(np.float16)
     m2 = m1.copy()
-    _, _, eff_order, effects = ft.maxmin(m1, m2, THR, ORDER, kernel=kernel, return_effects=True)
+    eff_order, effects = ft.maxmin(m1, m2, THR, ORDER, kernel=kernel)
     return eff_order, effects
 
 

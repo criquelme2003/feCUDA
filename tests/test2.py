@@ -281,7 +281,7 @@ def run_sweep():
                       E, _, _ = sparse_supercritical_block_matrix2(_n, _n, c, seed=seed)
                       m1 = E.reshape(1, N_tot, N_tot).astype(np.float16)
                       m2 = m1.copy()
-                      _, _, eff_order = ft.maxmin(m1, m2, THR, ORDER)
+                      eff_order, _ = ft.maxmin(m1, m2, THR, ORDER)
                       orders.append(eff_order)
 
                   results[c][n] = orders

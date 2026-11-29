@@ -43,7 +43,7 @@ def run_once(ft, dim, c, seed, kernel):
     m1, _, _ = generator(n, n, c, seed)
     m2 = m1.copy()
     t0 = time.perf_counter()
-    _, _, eta0 = ft.maxmin(m1, m2, THRESHOLD, ORDER, kernel=kernel)
+    eta0, _ = ft.maxmin(m1, m2, THRESHOLD, ORDER, kernel=kernel)
     # ft.maxmin es síncrona: devuelve arreglos de host después de que la GPU termina.
     return time.perf_counter() - t0, eta0
 

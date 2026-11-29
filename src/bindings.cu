@@ -213,8 +213,12 @@ static DlpackHolder* make_half_holder(__half* d_ptr, int64_t count)
     return new DlpackHolder(managed);
 }
 
-py::tuple maxmin_dlpack(py::object a, py::object b, float thr, int order, int kernel,
-                        bool return_effects)
+// Devuelve (effective_order, effects_per_order):
+//   effective_order   : último paso de propagación con efectos (η₀ = effective_order + 1
+//                       en la numeración de órdenes desde 2).
+//   effects_per_order : np.ndarray int32; effects_per_order[s] = nº de efectos nuevos
+//                       (pares que superan el umbral) en el paso s+1.
+py::tuple maxmin_dlpack(py::object a, py::object b, float thr, int order, int kernel)
 {
     TensorResult<__half> t1(a);
     TensorResult<__half> t2(b);
@@ -230,40 +234,12 @@ py::tuple maxmin_dlpack(py::object a, py::object b, float thr, int order, int ke
         default: throw std::invalid_argument("kernel debe ser 1, 2, 3 o 4");
     }
 
-    py::list paths_list;
-    py::list values_list;
-
-    for (int s = 0; s < (int)result.paths.size(); s++) {
-        const auto& sp = result.paths[s];
-        const auto& sv = result.values[s];
-
-        int count = (int)sp.size();
-        int width = count > 0 ? (int)sp[0].size() : 0;
-
-        auto paths_arr  = py::array_t<int32_t>({(ssize_t)count, (ssize_t)width});
-        auto values_arr = py::array_t<float>({(ssize_t)count});
-        auto pb = paths_arr.mutable_unchecked<2>();
-        auto vb = values_arr.mutable_unchecked<1>();
-
-        for (int i = 0; i < count; i++) {
-            for (int j = 0; j < width; j++) pb(i, j) = sp[i][j];
-            vb(i) = sv[i];
-        }
-
-        paths_list.append(paths_arr);
-        values_list.append(values_arr);
-    }
-
-    if (!return_effects)
-        return py::make_tuple(paths_list, values_list, result.effective_order);
-
-    // effects[s] = nº de efectos encontrados en el orden s+1 (solo órdenes con efectos).
     const auto& epo = result.effects_per_order;
     auto effects_arr = py::array_t<int32_t>((ssize_t)epo.size());
     auto eb = effects_arr.mutable_unchecked<1>();
     for (ssize_t i = 0; i < (ssize_t)epo.size(); i++) eb(i) = epo[i];
 
-    return py::make_tuple(paths_list, values_list, result.effective_order, effects_arr);
+    return py::make_tuple(result.effective_order, effects_arr);
 }
 
 
@@ -290,7 +266,8 @@ PYBIND11_MODULE(forgethreads, m)
 
     m.def("maxmin", &maxmin_dlpack,
           py::arg("a"), py::arg("b"), py::arg("thr"), py::arg("order"),
-          py::arg("kernel") = 4, py::arg("return_effects") = false);
+          py::arg("kernel") = 4,
+          "Composición max-min iterativa. Devuelve (effective_order, effects_per_order).");
 
 
 }

@@ -9,7 +9,7 @@ Este repositorio contiene una implementación de alto rendimiento de un algoritm
 ## 🧩 ¿Qué hace el proyecto?
 
 - Carga matrices desde NumPy y las convierte en tensores de `tf.float16`.
-- Llama a una función `ft.maxmin` implementada en CUDA (vía `forgethreads`), que devuelve rutas y valores extremos.
+- Llama a una función `ft.maxmin` implementada en CUDA (vía `forgethreads`), que devuelve el orden efectivo y el número de efectos nuevos por orden.
 - Usa DLpack para intercambiar datos cero‑copia entre TensorFlow y la librería C++/CUDA.
 - Gestiona la memoria de GPU con sincronización explícita y evita dobles liberaciones gracias a la clase `TensorResult`.
 
@@ -26,7 +26,7 @@ La arquitectura se puede consultar en **`arch.drawio`**; a continuación se resu
    - un `py::capsule` apuntando a un tensor DLpack,
    - métodos `to_dlpack()` para devolver ese tensor a TensorFlow.
 4. **TensorFlow** interacciona con el binding usando **DLpack** como puente de datos.
-5. **CUDA / C++**: la lógica de cálculo de `maxmin` está en `src/algorithms` y `src/kernels`. La ejecución permanece en GPU y devuelve buffers DLpack.
+5. **CUDA / C++**: la lógica de cálculo de `maxmin` está en `src/algorithms` y `src/kernels`. La ejecución permanece en GPU y devuelve a Python solo `(effective_order, effects_per_order)`.
 
 > 🖼️ El diagrama de `arch.drawio` muestra las conexiones entre Python, los bindings C++, el intercambio DLpack y TensorFlow. Echa un vistazo al archivo para ver las flechas y las conversiones de datos.
 
@@ -47,12 +47,12 @@ arr = np.load("CC.npy")
 tf_a = tf.constant(arr, dtype=tf.float16)
 tf_b = tf.constant(arr, dtype=tf.float16)
 
-[paths, values] = ft.maxmin(tf_a, tf_b, 0.4, 1)
+effective_order, effects_per_order = ft.maxmin(tf_a, tf_b, 0.4, 100)
 
-paths_tf = tf.experimental.dlpack.from_dlpack(paths)
-values_tf = tf.experimental.dlpack.from_dlpack(values)
-
-print("Valores encontrados:", values_tf.shape[0])
+# effective_order: último paso de propagación con efectos nuevos.
+# effects_per_order[s]: nº de efectos nuevos (sobre el umbral) en el paso s+1.
+print("Orden efectivo:", effective_order)
+print("Efectos por orden:", effects_per_order)
 ```
 
 Simplemente reemplaza `CC.npy` por tus propios datos y ajusta los parámetros según el problema.

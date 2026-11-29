@@ -21,7 +21,7 @@ def test_dim(dim):
     n = dim//2
     m1,_,_ = generator(n,n,1,SEED)
     m2 = m1.copy()
-    eff_order = ft.maxmin(m1,m2, 0.5, 2)
+    eff_order, _ = ft.maxmin(m1,m2, 0.5, 2)
     sys.exit(0)
   except Exception as error:
     print(f"Error {error}")
