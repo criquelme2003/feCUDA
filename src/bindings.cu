@@ -214,8 +214,8 @@ static DlpackHolder* make_half_holder(__half* d_ptr, int64_t count)
 }
 
 // Devuelve (effective_order, effects_per_order):
-//   effective_order   : último paso de propagación con efectos (η₀ = effective_order + 1
-//                       en la numeración de órdenes desde 2).
+//   effective_order   : último paso de propagación con efectos nuevos, 0 si no hubo
+//                       ninguno (η₀ = effective_order + 1 en la numeración de la tesis).
 //   effects_per_order : np.ndarray int32; effects_per_order[s] = nº de efectos nuevos
 //                       (pares que superan el umbral) en el paso s+1.
 py::tuple maxmin_dlpack(py::object a, py::object b, float thr, int order, int kernel)

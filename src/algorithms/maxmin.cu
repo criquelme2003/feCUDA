@@ -97,7 +97,8 @@ MaxminResult maxmin(
 
     dim3 grid(N, M, B);
     float thr_f = __half2float(thr);
-    int effective_order = 1;
+    // 0 = ningún paso encontró efectos nuevos (solo efectos directos).
+    int effective_order = 0;
 
     int* d_counter;
     CHECK_CUDA(cudaMalloc(&d_counter, sizeof(int)));

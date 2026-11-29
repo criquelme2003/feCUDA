@@ -110,7 +110,8 @@ MaxminResult maxminv2(
     // Número de tiles 32×32 (usar extent lógico; los tiles de borde cubren padding).
     dim3 grid(CEIL_DIV(M, 32), CEIL_DIV(N, 32), B);
     float thr_f = __half2float(thr);
-    int effective_order = 1;
+    // 0 = ningún paso encontró efectos nuevos (solo efectos directos).
+    int effective_order = 0;
 
     int* d_counter;
     CHECK_CUDA(cudaMalloc(&d_counter, sizeof(int)));
