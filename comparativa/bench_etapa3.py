@@ -146,7 +146,7 @@ def summarize(path):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dims", type=int, nargs="+", default=[1200, 2500, 5000, 10000])
-    p.add_argument("--kernels", type=int, nargs="+", default=[2, 4], choices=[1, 2, 3, 4])
+    p.add_argument("--kernels", type=int, nargs="+", default=[2, 4], choices=[1, 2, 4])
     p.add_argument("--c", type=float, nargs="+", default=[1.0],
                    help="parámetro c del generador (por defecto 1, como time.py)")
     p.add_argument("--reps", type=int, default=10)

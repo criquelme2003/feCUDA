@@ -43,7 +43,7 @@ def run_once(n, c, seed, kernel):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", default="effects_per_order_2500n.csv")
-    p.add_argument("--kernel", type=int, default=4, choices=[1, 2, 3, 4])
+    p.add_argument("--kernel", type=int, default=4, choices=[1, 2, 4])
     args = p.parse_args()
 
     ft.set_verbose(False)
