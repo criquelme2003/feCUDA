@@ -2,18 +2,11 @@ CLAUDE.md
 # Ignorar carpeta de build
 /build/
 /forgeffects/
-/bench_web/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
-.devcontainer
 
-# Resultados y datasets pesados
-
-/datasets_txt/
-/validation/results/
-/validation/data/
 __pycache__
 *.ncu-rep
 
@@ -35,12 +28,5 @@ fecuda_main
 forgeffects
 *.pyc
 *.json
-!bench/results/index.json
 *.log
 .cache*
-csr_*
-webapp
-
-docs/etapa3/*.aux
-docs/etapa3/*.log
-docs/etapa3/*.out

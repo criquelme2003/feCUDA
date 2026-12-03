@@ -1,4 +1,3 @@
-#include "../../include/algorithms/assemble_paths.cuh"
 #include "../../include/core/types.cuh"
 #include "../../include/headers.cuh"
 #include "../../include/kernels/maxmin_kernels.cuh"
@@ -10,11 +9,6 @@
 #include <vector>
 
 // 
-
-#define MIN_DIFF 0.01f
-
-#define MAX_GRID_SIZE 10000
-#define MAX_PATHS_PER_ITER 100000
 
 #define TM 8
 #define TN 8  
@@ -42,7 +36,7 @@ MaxminResult maxminv4(
     int K = tensor1.getN(); // N del tensor1 actúa como K en el kernel
     int N = tensor2.getN();
 
-    // Padea a múltiplo de BM=BN=64 (tamaño de tile del kernel v3). Con tiles de
+    // Padea a múltiplo de BM=BN=64 (tamaño de tile del kernel v4). Con tiles de
     // 64, padear sólo a 32 dejaría filas/columnas de borde fuera del buffer
     // físico → OOB en la carga cooperativa. El kernel indexa con strides físicos.
     tensor1.move_to_device(64);
@@ -100,7 +94,6 @@ MaxminResult maxminv4(
 
     // Número de tiles 32×32 (usar extent lógico; los tiles de borde cubren padding).
     dim3 grid(CEIL_DIV(N, BN), CEIL_DIV(M, BM), B);
-    float thr_f = __half2float(thr);
     // 0 = ningún paso encontró efectos nuevos (solo efectos directos).
     int effective_order = 0;
 
@@ -111,7 +104,6 @@ MaxminResult maxminv4(
     int* d_counter;
     CHECK_CUDA(cudaMalloc(&d_counter, sizeof(int)));
 
-    std::vector<std::vector<int>> current_paths;
     MaxminResult result;
 
     for (int s = 0; s < order; s++) {

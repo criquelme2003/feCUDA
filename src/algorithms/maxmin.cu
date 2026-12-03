@@ -1,4 +1,3 @@
-#include "../../include/algorithms/assemble_paths.cuh"
 #include "../../include/core/types.cuh"
 #include "../../include/headers.cuh"
 #include "../../include/kernels/maxmin_kernels.cuh"
@@ -11,27 +10,6 @@
 
 bool g_verbose = true; // definición del global (extern en utils.cuh)
 
-#define MIN_DIFF 0.01f
-
-#define MAX_GRID_SIZE 10000
-#define MAX_PATHS_PER_ITER 100000
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Prepend step_order a cada fila (b,m,k,n) y acumula en out_host.
-// raw4: buffer host con count*4 ints   layout: [b, m, k, n] por fila
-// out_host: vector acumulador con path_width=5
-// ─────────────────────────────────────────────────────────────────────────────
-// Ensambla o extiende caminos usando el argmax que ya calculó el kernel en GPU.
-//
-// Primera llamada (prev_paths vacío):
-//   Para cada (b,m,n) donde C[m,n] - A[m,n] >= thr, el pivote k viene
-//   directamente de argmax[b,m,n]. Devuelve paths [b, m, k, n].
-//
-// Llamadas siguientes:
-//   Para cada path [b,m,...,n], busca n2 donde C[m,n2] - A[m,n2] >= thr
-//   y argmax[b,m,n2] == n (el kernel eligió n como pivote óptimo).
-//   Devuelve paths extendidos con n2 al final.
-//
 MaxminResult maxmin(
     TensorResult<__half> &tensor1,
     TensorResult<__half> &tensor2,
@@ -96,14 +74,12 @@ MaxminResult maxmin(
     );
 
     dim3 grid(N, M, B);
-    float thr_f = __half2float(thr);
     // 0 = ningún paso encontró efectos nuevos (solo efectos directos).
     int effective_order = 0;
 
     int* d_counter;
     CHECK_CUDA(cudaMalloc(&d_counter, sizeof(int)));
 
-    std::vector<std::vector<int>> current_paths;
     MaxminResult result;
 
     for (int s = 0; s < order; s++) {
@@ -126,12 +102,6 @@ MaxminResult maxmin(
         result.effects_per_order.push_back(h_counter);
 
         effective_order = s + 1;
-
-        // auto [new_paths, new_values] = assemble_paths(
-        //     current_paths, C_dev_before, C_dev_after, argmax, thr_f, M, N, B);
-        // result.paths.push_back(new_paths);
-        // result.values.push_back(new_values);
-        // current_paths = std::move(new_paths);
 
         std::swap(C_dev_before, C_dev_after);
     }

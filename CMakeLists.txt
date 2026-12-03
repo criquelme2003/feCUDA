@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(CMAKE_CXX_COMPILER /usr/bin/g++)
-set(CMAKE_CUDA_COMPILER /usr/local/cuda-12.4/bin/nvcc)
+# El toolchain CUDA/C++ se toma del entorno (o de -DCMAKE_CUDA_COMPILER=...
+# / -DCMAKE_CXX_COMPILER=... al configurar); no se fija aquí para no atar el
+# build a una instalación de CUDA específica.
 
 project(FeCUDA LANGUAGES CXX CUDA)
 
@@ -28,18 +29,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(pybind11)
 
-# ===== cuCollections ======
-set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-
-FetchContent_Declare(
-  cuco
-  GIT_REPOSITORY https://github.com/NVIDIA/cuCollections.git
-  GIT_TAG dev
-)
-FetchContent_MakeAvailable(cuco)
-
 # ======== DLpack ==========
 FetchContent_Declare(
   dlpack
@@ -52,20 +41,17 @@ FetchContent_MakeAvailable(dlpack)
 
 
 file(GLOB ALGORITHM_SOURCES "src/algorithms/*.cu")
-file(GLOB UTILS_SOURCES "src/utils/*.cu")
 file(GLOB_RECURSE KERNEL_SOURCES "src/kernels/*.cu")
 
 # ===== Ejecutable =====
 add_executable(fecuda_main
   src/main.cu
   ${ALGORITHM_SOURCES}
-  ${UTILS_SOURCES}
   ${KERNEL_SOURCES}
 )
 
 target_include_directories(fecuda_main
   PRIVATE include
-  /home/criquelme/feCUDA/include
 )
 
 target_link_libraries(fecuda_main
@@ -74,7 +60,6 @@ target_link_libraries(fecuda_main
   pybind11::headers
   Python::Python
   dlpack
-  cuco
 )
 
 set(CMAKE_BUILD_TYPE RelWithDebInfo)
@@ -99,7 +84,6 @@ target_compile_options(fecuda_main
 pybind11_add_module(forgethreads
   src/bindings.cu
   ${ALGORITHM_SOURCES}
-  ${UTILS_SOURCES}
   ${KERNEL_SOURCES}
 )
 
@@ -115,7 +99,6 @@ target_link_libraries(forgethreads
   PRIVATE
   CUDA::curand
   dlpack
-  cuco
 )
 
 set_source_files_properties(src/bindings.cu PROPERTIES

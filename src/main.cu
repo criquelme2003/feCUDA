@@ -87,8 +87,8 @@ int cpu_maxmin_count(const std::vector<float> &A, int B, int M, float thr)
     return count;
 }
 
-// Misma lógica que cpu_maxmin_count pero cuenta solo el argmax por celda,
-// igual que assemble_paths (un k por (b,m,n), el primero que alcanza k_max).
+// Misma lógica que cpu_maxmin_count pero cuenta solo el argmax por celda
+// (un k por (b,m,n), el primero que alcanza k_max), igual que el kernel GPU.
 int cpu_maxmin_count_argmax(const std::vector<float> &A, int B, int M, float thr)
 {
     int count = 0;
@@ -113,48 +113,6 @@ int cpu_maxmin_count_argmax(const std::vector<float> &A, int B, int M, float thr
         }
     }
     return count;
-}
-
-// ─── Test solo GPU (sin referencia CPU) ──────────────────────────────────────
-// Para tamaños grandes donde la referencia CPU O(M^3) es inviable en tiempo.
-// Solo ejercita el kernel en GPU para fines de profiling con ncu.
-
-void run_gpu_only(int B, int M, float thr)
-{
-    printf("\n=== [GPU-ONLY] B=%d  M=%d  thr=%.2f ===\n", B, M, thr);
-
-    int blockSize      = 256;
-    int total_elements = M * M;
-    int gridSize       = (total_elements + blockSize - 1) / blockSize;
-
-    curandState_t *curand_state;
-    CHECK_CUDA(cudaMalloc(&curand_state, sizeof(curandState_t) * total_elements));
-    randomInit<<<gridSize, blockSize>>>(curand_state, RAND_SEED, total_elements);
-    CHECK_CUDA(cudaDeviceSynchronize());
-
-    __half *d_base;
-    CHECK_CUDA(cudaMalloc(&d_base, total_elements * sizeof(__half)));
-    randomFill<<<gridSize, blockSize>>>(d_base, total_elements, curand_state);
-    CHECK_CUDA(cudaDeviceSynchronize());
-    CHECK_CUDA(cudaFree(curand_state));
-
-    std::vector<__half> h_base_half(total_elements);
-    CHECK_CUDA(cudaMemcpy(h_base_half.data(), d_base, total_elements * sizeof(__half), cudaMemcpyDeviceToHost));
-    CHECK_CUDA(cudaFree(d_base));
-
-    std::vector<__half> h_tensor(B * M * M);
-    for (int b = 0; b < B; b++)
-        for (int i = 0; i < M * M; i++)
-            h_tensor[b * M * M + i] = h_base_half[i];
-
-    TensorResult<__half> t1(MemorySpace::Device, B, M, M);
-    TensorResult<__half> t2(MemorySpace::Device, B, M, M);
-    CHECK_CUDA(cudaMemcpy(t1.getData(), h_tensor.data(), B * M * M * sizeof(__half), cudaMemcpyHostToDevice));
-    CHECK_CUDA(cudaMemcpy(t2.getData(), h_tensor.data(), B * M * M * sizeof(__half), cudaMemcpyHostToDevice));
-
-    __half hthr = __float2half(thr);
-    auto result = maxminv4(t1, t2, hthr, 1);
-    printf("  effective_order=%d\n", result.effective_order);
 }
 
 // ─── Test con validación ─────────────────────────────────────────────────────
@@ -193,7 +151,7 @@ bool run_and_validate(int B, int M, float thr, int n_runs = 3)
 
     CHECK_CUDA(cudaFree(d_base));
 
-    // Referencia CPU (un k por celda, igual que assemble_paths)
+    // Referencia CPU (un k por celda, misma semántica del kernel GPU)
     int cpu_count = cpu_maxmin_count_argmax(h_A, B, M, thr);
     printf("  CPU reference (argmax): %d paths\n", cpu_count);
 
@@ -240,30 +198,22 @@ bool run_and_validate(int B, int M, float thr, int n_runs = 3)
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 //
-// Uso:
-//   fecuda_main                 → suite de validación multi-tamaño (GPU vs CPU).
-//   fecuda_main M [B] [thr]     → una sola corrida GPU-only de maxminv2, pensada
-//                                 para profiling con ncu/nsys (un kernel, un
-//                                 input-size limpio, sin referencia CPU).
-int main(int argc, char **argv)
+// Smoke-test de fecuda_main: corre maxminv4 sobre varios tamaños con datos
+// aleatorios de semilla fija y valida el conteo de efectos de orden 1 contra
+// una referencia CPU O(M^3).
+int main()
 {
+    bool all_ok = true;
+    all_ok &= run_and_validate(1,   90, 0.5f, 1);
+    all_ok &= run_and_validate(1,  100, 0.5f, 1);
+    all_ok &= run_and_validate(1,  256, 0.5f, 1);
+    all_ok &= run_and_validate(1,  400, 0.5f, 1);
+    all_ok &= run_and_validate(1,  640, 0.5f, 1);
+    all_ok &= run_and_validate(1,  800, 0.5f, 1);
+    all_ok &= run_and_validate(1, 1000, 0.5f, 1);
 
-    // bool all_ok = true;
-    // all_ok &= run_and_validate(1,  90, 0.5f, 1);
-    // all_ok &= run_and_validate(1,  100, 0.5f, 1);
-    // all_ok &= run_and_validate(1,  256, 0.5f, 1);
-    // all_ok &= run_and_validate(1,  400, 0.5f, 1);
-    // all_ok &= run_and_validate(1,  640, 0.5f, 1);
-    // all_ok &= run_and_validate(1,  800, 0.5f, 1);
-    // all_ok &= run_and_validate(1, 1000, 0.5f, 1);
-
-    // printf("\n==============================\n");
-    // printf("Resultado final: %s\n", all_ok ? "TODOS OK" : "HAY FALLOS");
-    // printf("==============================\n");
-    // return all_ok ? 0 : 1;
-    size_t try_size = 3 * std::pow(10,10) * sizeof(u_int8_t);
-    std::cout << "size: " << try_size << "bytes" << std::endl;
-    check_alloc_size_or_fail(try_size, "try size");
-
-    
+    printf("\n==============================\n");
+    printf("Resultado final: %s\n", all_ok ? "TODOS OK" : "HAY FALLOS");
+    printf("==============================\n");
+    return all_ok ? 0 : 1;
 }

@@ -1,8 +1,12 @@
+"""Verifica que la celda (n=100, c=50) es inadmisible (sección 3.3.1).
+
+Con |M| = 50 se tendría p_M = 50/49 > 1, por lo que
+sparse_supercritical_block_matrix2 debe rechazar la construcción de E y el
+CSV de salida queda vacío (solo encabezado).
+"""
 
 import forgethreads as ft
 import numpy as np
-from numba import njit
-import time
 import csv
 import matplotlib.pyplot as plt
 import cupy as cp

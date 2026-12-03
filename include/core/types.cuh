@@ -75,8 +75,10 @@ template <typename T = float> struct TensorResult
 
   public:
     DLManagedTensor *managed = nullptr;
-    // Constructor completo con ownership
-    TensorResult(MemorySpace memory_space, int b, int m, int n, int k = 1, bool owns = true)
+
+    // Constructor con ownership, usado por el smoke-test de fecuda_main para
+    // construir tensores directamente en device/host sin pasar por DLPack.
+    TensorResult(MemorySpace memory_space, int b, int m, int n, int k = 1)
         : data(nullptr), space(memory_space), dims({b, m, n, k})
     {
         allocateData();
@@ -127,9 +129,9 @@ template <typename T = float> struct TensorResult
         data = ptr;
     }
 
-    // Constructor por defecto
-    TensorResult() : data(nullptr), space(MemorySpace::Host), dims({0, 0, 0, 0}) {}
-
+    // Constructor desde cualquier objeto Python con directivas DLPack
+    // (numpy, JAX, PyTorch, TensorFlow). Copia los datos a un buffer propio
+    // y marca la capsule de origen como consumida.
     TensorResult(py::object obj)
     {
         // Obtener capsule desde __dlpack__()
@@ -179,8 +181,6 @@ template <typename T = float> struct TensorResult
             std::memcpy(new_data, dl.data, bytes);
         }
 
-        
-
         data = new_data;
 
         released = false;
@@ -201,8 +201,6 @@ template <typename T = float> struct TensorResult
 
         if (managed)
         {
-
-            // managed->deleter(managed);
             managed = nullptr;
             return;
         }
@@ -212,7 +210,6 @@ template <typename T = float> struct TensorResult
             CHECK_CUDA(cudaFree(data));
         }
         else
-
         {
             std::free(data);
         }
@@ -224,7 +221,6 @@ template <typename T = float> struct TensorResult
         return dims.getTotal() * sizeof(T);
     }
 
-    // Getters para compatibilidad con código antiguo
     T *getData() const
     {
         return data;
@@ -246,44 +242,11 @@ template <typename T = float> struct TensorResult
         return dims.k;
     }
 
-    // Dimensiones FÍSICAS (stride real del buffer en device). Antes de
-    int getBatchPadded() const { return physDims.b; } // = getBatch(), B no se padea
+    // Dimensiones FÍSICAS (stride real del buffer en device) tras move_to_device().
     int getMPadded() const { return physDims.m; }
     int getNPadded() const { return physDims.n; }
-    int getKPadded() const { return physDims.k; }
-    bool isPadded() const { return isPaddedFlag; }
-    int getPadMultiple() const { return padMultiple; }
 
-    bool isDevicePtr() const
-    {
-        return space == MemorySpace::Device;
-    }
-    MemorySpace getMemorySpace() const
-    {
-        return space;
-    }
-
-    TensorResult<T> clone()
-    {
-        TensorResult<T> out(space, dims.b, dims.m, dims.n, dims.k, true);
-
-        if (space == MemorySpace::Device)
-        {
-            CHECK_CUDA(cudaMemcpy(out.data, data, size_bytes(), cudaMemcpyDeviceToDevice));
-        }
-        else
-            std::memcpy(out.data, data, size_bytes());
-
-        return out;
-    }
-
-    // Función para obtener el número total de elementos
-    int total_elements()
-    {
-        return dims.getTotal();
-    }
-
-    // Mueve el tensor a device padeando M, N y K al múltiplo superior indicado.
+    // Mueve el tensor a device padeando M y N al múltiplo superior indicado.
     void move_to_device(int multiple = 32)
     {
         if (multiple < 1) multiple = 1;
@@ -346,20 +309,6 @@ template <typename T = float> struct TensorResult
         padMultiple = multiple;
     }
 
-    void move_to_host()
-    {
-        if (space == MemorySpace::Host)
-            return;
-
-        T *host;
-        host = (T *)malloc(size_bytes());
-        CHECK_CUDA(cudaMemcpy(host, data, size_bytes(), cudaMemcpyDeviceToHost));
-
-        CHECK_CUDA(cudaFree(data));
-        data = host;
-        space = MemorySpace::Host;
-    }
-
     py::capsule __dlpack__()
     {
         if (released)
@@ -375,7 +324,7 @@ template <typename T = float> struct TensorResult
 
         managed->dl_tensor.ndim = 4;
 
-        int64_t *shape = new int64_t[4]{dims.b, dims.m, dims.n, 
+        int64_t *shape = new int64_t[4]{dims.b, dims.m, dims.n,
           dims.k};
         managed->dl_tensor.shape = shape;
 
@@ -416,46 +365,6 @@ template <typename T = float> struct TensorResult
             return py::make_tuple(kDLCPU, 0);
         }
     }
-
-    std::vector<T> to_host_vector() const
-    {
-        size_t total = dims.getTotal();
-        std::vector<T> host(total);
-
-        if (space == MemorySpace::Device)
-        {
-            CHECK_CUDA(cudaMemcpy(host.data(), data, total * sizeof(T), cudaMemcpyDeviceToHost));
-        }
-        else
-        {
-            std::memcpy(host.data(), data, total * sizeof(T));
-        }
-
-        return host;
-    }
-
-    void debug_print()
-    {
-        auto v = to_host_vector();
-        for (int i = 0; i < std::min(10, (int)v.size()); ++i)
-            std::cout << static_cast<float>(v[i]) << " ";
-        if ((int)v.size() > 10)
-        {
-            std::cout << " ...";
-        }
-        std::cout << "\n";
-    }
 };
-
-inline unsigned int nextPow2(unsigned int x)
-{
-    --x;
-    x |= x >> 1;
-    x |= x >> 2;
-    x |= x >> 4;
-    x |= x >> 8;
-    x |= x >> 16;
-    return ++x;
-}
 
 #endif

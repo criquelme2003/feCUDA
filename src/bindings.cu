@@ -229,9 +229,8 @@ py::tuple maxmin_dlpack(py::object a, py::object b, float thr, int order, int ke
     switch (kernel) {
         case 1: result = maxmin(t1, t2, __float2half(thr), order);   break;
         case 2: result = maxminv2(t1, t2, __float2half(thr), order); break;
-        case 3: result = maxminv3(t1, t2, __float2half(thr), order); break;
         case 4: result = maxminv4(t1, t2, __float2half(thr), order); break;
-        default: throw std::invalid_argument("kernel debe ser 1, 2, 3 o 4");
+        default: throw std::invalid_argument("kernel debe ser 1, 2 o 4");
     }
 
     const auto& epo = result.effects_per_order;

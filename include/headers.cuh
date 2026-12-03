@@ -10,10 +10,8 @@
 #define CEIL_DIV(M, N) (((M) + (N)-1) / (N))
 
 struct MaxminResult {
-    std::vector<std::vector<std::vector<int>>> paths;  // paths[s] = paths del step s
-    std::vector<std::vector<float>>            values; // values[s] = valores del step s
     std::vector<int> effects_per_order; // effects_per_order[s] = nº de efectos (counter) del orden s+1
-    int                                        effective_order; // último paso con efectos nuevos (0 si no hubo); η₀ = effective_order + 1
+    int effective_order; // último paso con efectos nuevos (0 si no hubo); η₀ = effective_order + 1
 };
 
 MaxminResult maxmin(
@@ -31,14 +29,6 @@ MaxminResult maxminv2(
     int order
 );
 
-// Variante tiled BM×BN con 1D block-tiling (TM resultados por hilo, kernel v3).
-MaxminResult maxminv3(
-    TensorResult<__half> &tensor1,
-    TensorResult<__half> &tensor2,
-    __half thr,
-    int order
-);
-
 // Variante tiled BM×BN con 2D block-tiling (TM×TN resultados por hilo, kernel v4).
 MaxminResult maxminv4(
     TensorResult<__half> &tensor1,
@@ -46,7 +36,5 @@ MaxminResult maxminv4(
     __half thr,
     int order
 );
-
-void try_cuco();
 
 #endif
