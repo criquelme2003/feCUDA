@@ -7,4 +7,7 @@
 
 source /opt/miniconda3/bin/activate
 conda activate fecuda
-python sweep_n_block.py
+
+# El .so de forgethreads queda en la raíz del repo (LIBRARY_OUTPUT_DIRECTORY).
+export PYTHONPATH="$(cd .. && pwd):$PYTHONPATH"
+python sweep_n_block.py "$@"

@@ -1,8 +1,6 @@
-from maxmin import maxmin
-from indices import indices
-from armar_caminos import armar_caminos
+from .maxmin import maxmin
+from .indices import indices
 import tensorflow as tf
-from sparse_generator import sparse_supercritical_block_matrix_julius as generator
 
 def iterative_maxmin_cuadrado(tensor, thr, order):
     if not (0 <= thr <= 1):
@@ -58,8 +56,3 @@ def iterative_maxmin_cuadrado(tensor, thr, order):
 
     # return result_tensors_paths, result_values_paths
     return effective_order, result_tensors_list, result_values_list
-
-
-m,_,_ = generator(800,800,1,101)
-eff_order = iterative_maxmin_cuadrado(m, 0.5, 10)
-print("listo")

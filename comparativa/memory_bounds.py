@@ -69,7 +69,9 @@ def find_sizebounds(init_dim=100,exp_factor = 2,tol=10,abs_limit=100000,test_dim
   return dim_ok,dim_fail
 
 
-max_dim_fe,_  = find_sizebounds(init_dim=1200,test_dim=test_fe)
-# max_dim_ft,_  = find_sizebounds(init_dim=25600,test_dim=test_ft)
+if __name__ == "__main__":
+  max_dim_fe, _ = find_sizebounds(init_dim=1200, test_dim=test_fe)
+  print(f"max dim found for forgeffects: {max_dim_fe}")
 
-print(f"max dim finded for forgethreads: {max_dim_fe}")
+  max_dim_ft, _ = find_sizebounds(init_dim=25600, test_dim=test_ft)
+  print(f"max dim found for forgethreads: {max_dim_ft}")
