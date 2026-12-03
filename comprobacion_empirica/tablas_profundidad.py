@@ -18,11 +18,8 @@ Convenciones:
     (primer producto E∘E), mientras que la tesis numera los órdenes de efecto desde 2.
   - Lo mismo para q_r: r = orden + 1.
 
-Bootstrap (contrastes):
-  - Para cada n, se remuestrean con reemplazo las 20 réplicas dentro de cada celda (n, c),
-    se recalculan las medias por celda, la media de cada régimen (promedio de las medias
-    de sus celdas) y los contrastes. Se usan B = 10.000 remuestreos, intervalos percentil
-    2,5–97,5 y semilla fija SEED.
+Bootstrap (contrastes): ver bootstrap.py (bootstrap_contrastes), que esta
+tabla usa para los intervalos de Δ_M(n) y Δ_N(n).
 
 Uso:
     python3 tablas_profundidad.py
@@ -35,11 +32,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from bootstrap import regimen, bootstrap_contrastes, B, SEED
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
-B = 10_000
-SEED = 20261123
 TOPE_ANTERIOR = 100
 
 
@@ -50,18 +47,6 @@ def buscar(nombre):
         if p.exists():
             return p
     raise FileNotFoundError(f"No se encontró {nombre} en {HERE} ni en {ROOT}")
-
-
-def regimen(c):
-    if c < 1:
-        return "Baja conect."
-    if c <= 5 / 4:
-        return "Ventana M"
-    if c < 2:
-        return "Interumbral"
-    if c <= 3:
-        return "Ventana N"
-    return "Atajos"
 
 
 def coma(x, dec=1):
@@ -117,24 +102,14 @@ def tabla_regimenes(d):
 
 def tabla_contrastes(d):
     d = d.assign(L=d["orden_efectivo"] + 1, r=d["c"].map(regimen))
+    claves_regimen = {"Ventana M", "Interumbral", "Ventana N"}
     rng = np.random.default_rng(SEED)
-    claves = {"M": "Ventana M", "I": "Interumbral", "N": "Ventana N"}
-
-    def contrastes(medias):
-        reg = {k: np.mean([v for c, v in medias.items() if regimen(c) == nombre])
-               for k, nombre in claves.items()}
-        return reg["M"] - reg["I"], reg["N"] - reg["I"]
 
     print(f"\n% Tabla: contrastes ventana–valle (bootstrap percentil 95 %, B = {B}, semilla {SEED})")
     for n, dn in d.groupby("n"):
         celdas = {c: g["L"].to_numpy() for c, g in dn.groupby("c")
-                  if regimen(c) in claves.values()}
-        punto = contrastes({c: v.mean() for c, v in celdas.items()})
-        boot = np.array([
-            contrastes({c: rng.choice(v, len(v)).mean() for c, v in celdas.items()})
-            for _ in range(B)
-        ])
-        lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
+                  if regimen(c) in claves_regimen}
+        punto, lo, hi = bootstrap_contrastes(celdas, rng=rng)
         celda = lambda i: (f"${coma(punto[i]).replace(',', '{,}')}$ "
                            f"[${coma(lo[i]).replace(',', '{,}')}$; "
                            f"${coma(hi[i]).replace(',', '{,}')}$]")
