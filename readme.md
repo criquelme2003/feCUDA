@@ -6,7 +6,7 @@ Expuesta a Python como el módulo `forgethreads` (pybind11), con intercambio
 de datos vía DLPack (numpy, JAX, PyTorch, TensorFlow).
 
 Trabajo de título: *Aceleración CUDA y regímenes empíricos de profundidad de
-detención en efectos olvidados max-mín iterativos* (ver `docs/main.pdf`).
+detención en efectos olvidados max-mín iterativos*
 
 ## Qué hace
 
