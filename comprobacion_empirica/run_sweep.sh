@@ -5,7 +5,7 @@
 #SBATCH --no-requeue
 #SBATCH --output=logs.%x.%j
 
-source /opt/miniconda3/bin/activate
+source /home/criquelme/miniconda3/bin/activate
 conda activate fecuda
 
 # El .so de forgethreads queda en la raíz del repo (LIBRARY_OUTPUT_DIRECTORY).

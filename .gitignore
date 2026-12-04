@@ -29,4 +29,5 @@ forgeffects
 *.pyc
 *.json
 *.log
+logs.*.*
 .cache*

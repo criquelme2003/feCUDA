@@ -9,7 +9,7 @@
 # Requiere recompilar el módulo forgethreads, ya que ft.maxmin ahora acepta
 # el argumento kernel=. Lanzar desde comparativa/:  sbatch bench_etapa3.sh
 
-source /opt/miniconda3/bin/activate
+source /home/criquelme/miniconda3/bin/activate
 conda activate fecuda
 
 # El .so nuevo queda en la raíz del repo (LIBRARY_OUTPUT_DIRECTORY).
