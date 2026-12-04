@@ -28,18 +28,18 @@ MaxminResult maxmin(
     int K = tensor1.getN(); // N del tensor1 actúa como K en el kernel
     int N = tensor2.getN();
     int total_elems = B * M * N;
-    tensor1.move_to_device();
-    tensor2.move_to_device();
+    // Este kernel indexa A/B como buffers densos [B,M,K]/[B,K,N] sin noción de
+    // padding (a diferencia de v2/v4). move_to_device(1) copia a device sin
+    // redondear M/N a ningún múltiplo, evitando leer offsets de relleno para
+    // M no múltiplo de 32.
+    tensor1.move_to_device(1);
+    tensor2.move_to_device(1);
     __half *d_A = (__half *)tensor1.getData();
     __half *d_B = (__half *)tensor2.getData();
     
-    // Configuración de lanzamiento (fija para todos los paths)
-    int blockDim = 128;
-    dim3 block(blockDim); // define septs for thread loop
-    size_t shmem =
-        K * sizeof(__half) +                 // columna B_mat[b,:,n] cacheada por bloque
-        blockDim * (sizeof(__half) +
-                    sizeof(int)); // shared memory save k_values and k_index for block reduction
+    // Configuración de lanzamiento: naive, un hilo por celda de salida (m,n),
+    // bloques 32×32, sin shared memory (ver kernel_v1.cu).
+    dim3 block(32, 32);
 
     // ─────────────────────────────────────────────────────────────────────────
     // ORDEN > 1: iterativo con el mismo kernel
@@ -73,7 +73,7 @@ MaxminResult maxmin(
         cudaMemcpy(C_dev_before, d_A, total_elems * sizeof(__half), cudaMemcpyDeviceToDevice)
     );
 
-    dim3 grid(N, M, B);
+    dim3 grid(CEIL_DIV(N, 32), CEIL_DIV(M, 32), B);
     // 0 = ningún paso encontró efectos nuevos (solo efectos directos).
     int effective_order = 0;
 
@@ -85,7 +85,7 @@ MaxminResult maxmin(
     for (int s = 0; s < order; s++) {
         CHECK_CUDA(cudaMemset(d_counter, 0, sizeof(int)));
 
-        maxmin_threshold_kernel<<<grid, block, shmem>>>(
+        maxmin_threshold_kernel<<<grid, block>>>(
             C_dev_before, d_B, C_dev_after, argmax, d_counter, thr, B, M, N, K, -1);
         CHECK_CUDA(cudaDeviceSynchronize());
         int h_counter = 0;

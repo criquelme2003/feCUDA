@@ -6,24 +6,25 @@
 #include <device_launch_parameters.h>
 
 /**
- * KERNEL MAXMIN CON THRESHOLD DIFERENCIAL
+ * KERNEL MAXMIN CON THRESHOLD DIFERENCIAL (naive, kernel v1)
  *
  * Calcula C_out[b,m,n] = max_k min(A_mat[b,m,k], B_mat[b,k,n])
- * y emite aristas donde k_max - A_mat[b,m,n] >= thr.
+ * y emite aristas donde k_max - A_mat[b,m,n] > thr.
  *
  * Threshold diferencial:
  *   • Step 0: A_mat = A_orig → suprime pares con arista directa.
  *   • Step s: A_mat = C_s   → suprime pares ya encontrados (unicidad de nivel).
  *
- * Parámetros nullable: paths, values, counter, argmax.
+ * Parámetros nullable: counter, argmax.
  *   Si counter == nullptr → no se emiten aristas.
  *   Si argmax  == nullptr → no se guarda el k ganador.
  *
+ * Un hilo por celda de salida (m,n), sin shared memory. No requiere buffers
+ * padeados (a diferencia de v2/v4).
+ *
  * Lanzamiento recomendado:
- *   dim3 grid(N, M, B);  dim3 block(128);
- *   size_t shmem = K * sizeof(__half) + 128 * (sizeof(__half) + sizeof(int));
- *   (K * sizeof(__half) cachea la columna B_mat[b,:,n], compartida por los M
- *   bloques de esa columna, evitando relecturas repetidas desde L2.)
+ *   dim3 block(32, 32);
+ *   dim3 grid(CEIL_DIV(N, 32), CEIL_DIV(M, 32), B);
  */
 __global__ void maxmin_threshold_kernel(
     const __half *__restrict__ A_mat, // [B,M,K] factor izq. y referencia threshold

@@ -8,6 +8,7 @@
 #include <cuda_runtime_api.h>
 #include <curand.h>
 #include <curand_kernel.h>
+#include <float.h>
 #include <vector>
 
 #include "core/types.cuh"
@@ -69,7 +70,7 @@ int cpu_maxmin_count(const std::vector<float> &A, int B, int M, float thr)
                 }
 
                 float orig = A[b * M * M + m * M + n];
-                if ((k_max - orig) >= thr)
+                if ((k_max - orig) > thr)
                 {
                     // contar caminos k donde min(A[b,m,k], A[b,k,n]) ≈ k_max
                     for (int k = 0; k < M; k++)
@@ -89,6 +90,8 @@ int cpu_maxmin_count(const std::vector<float> &A, int B, int M, float thr)
 
 // Misma lógica que cpu_maxmin_count pero cuenta solo el argmax por celda
 // (un k por (b,m,n), el primero que alcanza k_max), igual que el kernel GPU.
+// La reducción max-min y la resta final se hacen en __half (igual precisión
+// que el kernel) para que la referencia no diverja del GPU por redondeo.
 int cpu_maxmin_count_argmax(const std::vector<float> &A, int B, int M, float thr)
 {
     int count = 0;
@@ -98,16 +101,18 @@ int cpu_maxmin_count_argmax(const std::vector<float> &A, int B, int M, float thr
         {
             for (int n = 0; n < M; n++)
             {
-                float k_max  = -1e38f;
+                __half k_max  = __float2half(-FLT_MAX);
                 int   best_k = 0;
                 for (int k = 0; k < M; k++)
                 {
-                    float mn = std::min(A[b*M*M + m*M + k], A[b*M*M + k*M + n]);
-                    if (mn > k_max) { k_max = mn; best_k = k; }
+                    __half av = __float2half(A[b*M*M + m*M + k]);
+                    __half bv = __float2half(A[b*M*M + k*M + n]);
+                    __half mn = __hlt(av, bv) ? av : bv;
+                    if (__hgt(mn, k_max)) { k_max = mn; best_k = k; }
                 }
                 (void)best_k;
-                float orig = A[b*M*M + m*M + n];
-                if ((k_max - orig) >= thr)
+                __half orig = __float2half(A[b*M*M + m*M + n]);
+                if (__hgt(__hsub(k_max, orig), __float2half(thr)))
                     count++;
             }
         }
