@@ -7,11 +7,8 @@ del experimento de profundidad de detención:
   3. Diagnósticos de descubrimiento por orden en n = 2500 (D, r̄_q, L).
 
 Datos de entrada (por defecto, en este directorio o en la raíz del repo):
-  - sweep_n_block_merged_order.csv     dataset del barrido (tope ORDER = 100)
-  - sweep_10000n_9894c_order.csv       re-corrida de n = 10000, c ∈ {9/8, 9/4}
-                                       con ORDER = 200; reemplaza las 5
-                                       observaciones que tocaron el tope 100
-  - effects_per_order_2500n.csv        conteos q_r por orden, n = 2500
+  - sweep_n_block_order.csv          dataset del barrido completo (ORDER = 200)
+  - effects_per_order_2500n.csv      conteos q_r por orden, n = 2500
 
 Convenciones:
   - η0 = L = orden_efectivo + 1. El binding cuenta los pasos de propagación desde 1
@@ -23,7 +20,6 @@ tabla usa para los intervalos de Δ_M(n) y Δ_N(n).
 
 Uso:
     python3 tablas_profundidad.py
-    python3 tablas_profundidad.py --guardar-merged sweep_n_block_merged_order_v2.csv
 """
 
 import argparse
@@ -36,8 +32,6 @@ from bootstrap import regimen, bootstrap_contrastes, B, SEED
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-
-TOPE_ANTERIOR = 100
 
 
 # ---------------------------------------------------------------- utilidades
@@ -65,28 +59,10 @@ def fraccion(c):
 
 
 # ---------------------------------------------------------------- datos
-def cargar_barrido(merged_csv, recorrida_csv):
-    ref = pd.read_csv(merged_csv)
-    new = pd.read_csv(recorrida_csv)[["c", "n", "repeticion", "orden_efectivo"]]
-
-    m = ref.merge(new, on=["c", "n", "repeticion"], how="left", suffixes=("", "_nuevo"))
-    comparables = m[m["orden_efectivo_nuevo"].notna() & (m["orden_efectivo"] < TOPE_ANTERIOR)]
-    distintas = (comparables["orden_efectivo"] != comparables["orden_efectivo_nuevo"]).sum()
-    if distintas:
-        raise ValueError(f"La re-corrida no reproduce {distintas} observaciones no censuradas")
-
-    reemplazos = m["orden_efectivo_nuevo"].notna() & (m["orden_efectivo"] != m["orden_efectivo_nuevo"])
-    m.loc[m["orden_efectivo_nuevo"].notna(), "orden_efectivo"] = m["orden_efectivo_nuevo"]
-    m = m.drop(columns="orden_efectivo_nuevo")
-    m["orden_efectivo"] = m["orden_efectivo"].astype(int)
-
-    restantes = (m["orden_efectivo"] >= TOPE_ANTERIOR) & ~m.index.isin(m[reemplazos].index)
-    print(f"Barrido: {len(m)} observaciones, {m.groupby(['n', 'c']).ngroups} celdas; "
-          f"{len(comparables)} re-corridas idénticas, {reemplazos.sum()} reemplazadas.")
-    if (m["orden_efectivo"] == TOPE_ANTERIOR).any():
-        print("  Nota: hay observaciones con orden_efectivo = 100; las de la re-corrida "
-              "(ORDER = 200) son valores reales, no censurados.")
-    return m
+def cargar_barrido(csv_path):
+    d = pd.read_csv(csv_path)
+    print(f"Barrido: {len(d)} observaciones, {d.groupby(['n', 'c']).ngroups} celdas.")
+    return d
 
 
 # ---------------------------------------------------------------- tablas
@@ -147,17 +123,11 @@ def tabla_descubrimientos(efectos_csv, barrido):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--merged", default="sweep_n_block_merged_order.csv")
-    p.add_argument("--recorrida", default="sweep_10000n_9894c_order.csv")
+    p.add_argument("--barrido", default="sweep_n_block_order.csv")
     p.add_argument("--efectos", default="effects_per_order_2500n.csv")
-    p.add_argument("--guardar-merged", metavar="CSV",
-                   help="guarda el barrido corregido (mismo formato que el merged original)")
     a = p.parse_args()
 
-    barrido = cargar_barrido(buscar(a.merged), buscar(a.recorrida))
-    if a.guardar_merged:
-        barrido.to_csv(HERE / a.guardar_merged, index=False)
-        print(f"Guardado: {HERE / a.guardar_merged}")
+    barrido = cargar_barrido(buscar(a.barrido))
 
     tabla_regimenes(barrido)
     tabla_contrastes(barrido)

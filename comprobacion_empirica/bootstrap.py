@@ -15,7 +15,7 @@ Uso como módulo:
     punto, lo, hi = bootstrap_contrastes(celdas_L)  # celdas_L: {c: array de L}
 
 Uso como script (reproduce el cuadro 4.3 standalone):
-    python3 bootstrap.py [sweep_n_block_merged_order.csv]
+    python3 bootstrap.py [sweep_n_block_order.csv]
 """
 
 import sys
@@ -79,7 +79,7 @@ def _coma(x, dec=1):
 
 
 def main():
-    csv_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("sweep_n_block_merged_order.csv")
+    csv_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("sweep_n_block_order.csv")
     d = pd.read_csv(csv_path).assign(L=lambda x: x["orden_efectivo"] + 1)
     d = d.assign(r=d["c"].map(regimen))
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Replica los gráficos de mean L(n, c) vs c, en facetas por n (figura 4.1 de
-la tesis), a partir de sweep_n_block_merged_order.csv.
+la tesis), a partir de sweep_n_block_order.csv.
 
 Uso:
     python3 plot_sweep_n_block.py [ruta_csv] [ruta_salida_png]
 
-Por defecto lee sweep_n_block_merged_order.csv y escribe
+Por defecto lee sweep_n_block_order.csv y escribe
 sweep_n_block_order.png, ambos en esta misma carpeta.
 """
 
@@ -26,7 +26,7 @@ import pandas as pd
 # ----------------------------------------------------------------------
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_CSV = HERE / "sweep_n_block_merged_order.csv"
+DEFAULT_CSV = HERE / "sweep_n_block_order.csv"
 DEFAULT_OUT = HERE / "sweep_n_block_order.png"
 
 # orden de las facetas (mismo orden que el gráfico original)
