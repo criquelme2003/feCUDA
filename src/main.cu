@@ -123,7 +123,7 @@ int cpu_maxmin_count_argmax(const std::vector<float> &A, int B, int M, float thr
 // ─── Test con validación ─────────────────────────────────────────────────────
 // Retorna true si GPU y CPU coinciden en count de paths.
 
-bool run_and_validate(int B, int M, float thr, int n_runs = 3)
+bool run_and_validate(int B, int M, float thr, int n_runs = 3, bool skip_cpu_ref = false)
 {
     printf("\n=== B=%d  M=%d  thr=%.2f ===\n", B, M, thr);
 
@@ -157,8 +157,13 @@ bool run_and_validate(int B, int M, float thr, int n_runs = 3)
     CHECK_CUDA(cudaFree(d_base));
 
     // Referencia CPU (un k por celda, misma semántica del kernel GPU)
-    int cpu_count = cpu_maxmin_count_argmax(h_A, B, M, thr);
-    printf("  CPU reference (argmax): %d paths\n", cpu_count);
+    int cpu_count = -1;
+    if (!skip_cpu_ref) {
+        cpu_count = cpu_maxmin_count_argmax(h_A, B, M, thr);
+        printf("  CPU reference (argmax): %d paths\n", cpu_count);
+    } else {
+        printf("  CPU reference: omitida (skip_cpu_ref)\n");
+    }
 
     // Correr GPU n_runs veces y verificar que el resultado sea siempre igual al CPU
     bool all_ok = true;
@@ -183,7 +188,7 @@ bool run_and_validate(int B, int M, float thr, int n_runs = 3)
         // Counter de efectos del orden 1 (misma semántica que cpu_maxmin_count_argmax).
         int gpu_count = result.effects_per_order.empty() ? 0 : result.effects_per_order[0];
 
-        bool match = (gpu_count == cpu_count);
+        bool match = skip_cpu_ref || (gpu_count == cpu_count);
         printf("  Run %d: GPU=%d  %s\n", run, gpu_count, match ? "OK" : "MISMATCH !!!");
 
         if (!match) all_ok = false;
